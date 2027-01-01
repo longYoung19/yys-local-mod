@@ -1,0 +1,18 @@
+test_amounts (__main__.Checks) ... ok
+test_empty (__main__.Checks) ... ok
+test_finish_only (__main__.Checks) ... ok
+test_independent_sessions (__main__.Checks) ... ok
+test_one_receipt (__main__.Checks) ... ok
+test_pending (__main__.Checks) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.002s
+
+OK
+点亮灯塔：未完成｜模拟体力=0，模拟勾玉=0，模拟魂玉=0｜流水=0笔
+任务未完成，余额不变
+点亮灯塔：可结算｜模拟体力=0，模拟勾玉=0，模拟魂玉=0｜流水=0笔
+已入账
+点亮灯塔：已结算｜模拟体力=10，模拟勾玉=5，模拟魂玉=1｜流水=1笔
+已结算，余额不变
+点亮灯塔：已结算｜模拟体力=10，模拟勾玉=5，模拟魂玉=1｜流水=1笔

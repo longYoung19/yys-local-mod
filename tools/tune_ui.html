@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh"><head><meta charset="utf-8"><title>御魂属性调节</title>
+<style>
+ body{font-family:-apple-system,"PingFang SC",sans-serif;margin:16px;background:#15161a;color:#e8e8ee}
+ h1{font-size:18px;margin:0 0 10px}
+ .bar{display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap}
+ input,select,button{background:#22242c;color:#e8e8ee;border:1px solid #3a3d49;border-radius:6px;padding:5px 8px;font-size:13px}
+ button{cursor:pointer}
+ button:hover{border-color:#6b8cff}
+ table{border-collapse:collapse;width:100%;font-size:12px}
+ th,td{border-bottom:1px solid #2a2d36;padding:4px 6px;text-align:left}
+ tr.row:hover{background:#232633;cursor:pointer}
+ .uid{color:#8a8fa3;font-family:ui-monospace,Menlo,monospace}
+ .layout{display:flex;gap:16px;align-items:flex-start}
+ .left{flex:1;max-height:70vh;overflow:auto}
+ .right{width:430px;background:#1b1d24;border:1px solid #2f323d;border-radius:8px;padding:10px}
+ .slider{display:flex;align-items:center;gap:6px;margin:3px 0;font-size:12px}
+ .slider label{width:34px}
+ .slider input[type=range]{flex:1}
+ .slider .val{width:18px;text-align:right;color:#9ecbff}
+ .muted{color:#8a8fa3;font-size:12px}
+ pre{white-space:pre-wrap;font-size:12px;background:#101217;padding:6px;border-radius:6px;max-height:140px;overflow:auto}
+</style></head>
+<body>
+<h1>御魂属性调节 <span class="muted">（游戏停在庭院时用）</span></h1>
+<div class="bar">
+  <button onclick="doDump()">拉取库存</button>
+  <span class="muted" id="stat">加载中…</span>
+  <input id="fsuit" placeholder="套装名筛选" oninput="render()">
+  <select id="fslot" onchange="render()"><option value="">全部位置</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select>
+</div>
+<div class="layout">
+ <div class="left"><table><thead><tr><th>uid</th><th>套装</th><th>位</th><th>主属性</th><th>副属性</th></tr></thead><tbody id="rows"></tbody></table></div>
+ <div class="right">
+  <div id="editor" class="muted">← 点左边一件御魂来改它的副属性</div>
+  <hr style="border-color:#2a2d36">
+  <div class="bar"><input id="hid" value="591" size="6"> <button onclick="doPanel()">看面板</button></div>
+  <pre id="panel">-</pre>
+  <pre id="out">-</pre>
+ </div>
+</div>
+<script>
+const CN2KEY={"攻%":"attackAdditionRate","攻":"attackAdditionVal","生%":"maxHpAdditionRate","生":"maxHpAdditionVal","防%":"defenseAdditionRate","防":"defenseAdditionVal","速":"speedAdditionVal","暴":"critRateAdditionVal","爆":"critPowerAdditionVal","命":"debuffEnhance","抗":"debuffResist"};
+const KEY2CN={}; for (const k in CN2KEY) KEY2CN[CN2KEY[k]]=k;
+const RIDX={1:{0:0},2:{1:0,5:1,3:2,6:3},3:{4:1},4:{1:0,5:1,3:2,9:3,10:4},5:{2:2},6:{1:0,5:1,3:2,8:3,7:4}};
+const ATTRS=["attackAdditionVal","attackAdditionRate","maxHpAdditionVal","maxHpAdditionRate","defenseAdditionVal","defenseAdditionRate","speedAdditionVal","critRateAdditionVal","critPowerAdditionVal","debuffEnhance","debuffResist"];
+let ITEMS=[], SUITS={}, CUR=null;
+function main_name(slot,ridx){
+  const inv={}; for(const a in RIDX[slot]) inv[RIDX[slot][a]]=a;
+  const ai=inv[ridx]; return ai===undefined?"?":(KEY2CN[ATTRS[ai]]||ATTRS[ai]);
+}
+function esc(s){return String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}
+function sub_str(ra){return ra.map(([k,v])=>(KEY2CN[k]||k)+v).join(' ')}
+function render(){
+  const fs=(document.getElementById('fsuit').value||'').trim();
+  const fl=document.getElementById('fslot').value;
+  const tb=document.getElementById('rows'); let html='';
+  for(const it of ITEMS){
+    const suit=SUITS[it[1]]||it[1];
+    if(fs && !String(suit).includes(fs)) continue;
+    if(fl && String(it[2])!==fl) continue;
+    html+='<tr class="row" onclick="pick(\''+it[0]+'\')"><td class="uid">'+it[0].slice(0,10)+'</td><td>'+esc(suit)+'</td><td>'+it[2]+'</td><td>'+main_name(it[2],it[3])+'='+it[4]+'</td><td>'+esc(sub_str(it[5]))+'</td></tr>';
+  }
+  tb.innerHTML=html;
+  document.getElementById('stat').textContent=ITEMS.length+' 件';
+}
+function pick(uid){
+  CUR=ITEMS.find(x=>x[0]===uid); if(!CUR) return;
+  let h='<div><b>'+CUR[0]+'</b><br><span class="muted">'+esc(SUITS[CUR[1]]||CUR[1])+' '+CUR[2]+'号 主:'+main_name(CUR[2],CUR[3])+'='+CUR[4]+'</span></div><div id="slds"></div><button onclick="applySub()">应用副属性</button>';
+  document.getElementById('editor').innerHTML=h;
+  buildEditor();
+}
+function buildEditor(){
+  const box=document.getElementById('slds'); let h='';
+  for(const k in CN2KEY){
+    const key=CN2KEY[k]; const it=(CUR[5].find(x=>x[0]===key)||['',0])[1];
+    h+='<div class="slider"><label>'+k+'</label><input type="range" min="0" max="6" step="1" value="'+it+'" data-k="'+key+'" oninput="this.nextElementSibling.textContent=this.value"><span class="val">'+it+'</span></div>';
+  }
+  box.innerHTML=h;
+}
+async function applySub(){
+  const sub={};
+  document.querySelectorAll('#slds input[type=range]').forEach(el=>{const v=parseFloat(el.value); if(v>0) sub[el.dataset.k]=v;});
+  document.getElementById('out').textContent='提交中…';
+  const r=await fetch('/api/set',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({uid:CUR[0],sub})});
+  const j=await r.json(); document.getElementById('out').textContent=JSON.stringify(j);
+  await load();
+  pick(CUR[0]);
+}
+async function doDump(){
+  document.getElementById('stat').textContent='读取中（几秒）…';
+  const r=await fetch('/api/dump',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+  const j=await r.json(); ITEMS=j.items||[]; render();
+}
+async function doPanel(){
+  const r=await fetch('/api/panel',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({heroId:document.getElementById('hid').value})});
+  document.getElementById('panel').textContent=JSON.stringify((await r.json()).panel);
+}
+async function load(){const r=await fetch('/api/items'); const j=await r.json(); ITEMS=j.items||[]; SUITS=j.suits||{}; render();}
+load();
+</script>
+</body></html>

@@ -1,0 +1,4 @@
+interface:
+  display_name: "阴阳师活动阵容与御魂预设"
+  short_description: "按账号式神与活动机制配队，生成御魂、校验预设并指导真机复查"
+  default_prompt: "使用 $yys-team-preset 按当前名册和副本机制规划阵容，先演练生成并报告配速与严格校验结果。"

@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "app_identity": {
+    "bundle_id": "dev.yuhuncheck.crit95.k75g29kcwr",
+    "executable_uuid": "4B8E8349-7A64-3CA7-8473-CF9439910AC6"
+  },
+  "auto_restore": true,
+  "crit_enabled": true,
+  "appearance_enabled": true,
+  "target": 0.0
+}
