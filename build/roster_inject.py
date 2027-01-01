@@ -240,7 +240,8 @@ if not globals().get('_ROSTER_INJECT_LOADED', False):
             touched.append('uid')
         container.append(clone)
         _INJECTED.append({'container': container, 'protoid': protoid,
-                          'before_len': len(container) - 1, 'touched': touched})
+                          'before_len': len(container) - 1, 'touched': touched,
+                          'object': clone})
         _TOTALS['injected'] += 1
         return touched
 
@@ -258,6 +259,14 @@ if not globals().get('_ROSTER_INJECT_LOADED', False):
         template = container[0]
         before = len(container)
         owned = _owned_in_engine(engine)
+        # 同一容器里已有的（含上次 apply_now 注入的）也算已拥有，避免重复注入
+        try:
+            for _idx, _ent in enumerate(container[:MAX_SCAN]):
+                _pa, _pv = _protoid_of(_ent)
+                if _pv is not None:
+                    owned.add(_pv)
+        except Exception:
+            pass
         injected = []
         _TOTALS['planned'] += len(targets)
         for protoid in targets:
@@ -409,7 +418,19 @@ if not globals().get('_ROSTER_INJECT_LOADED', False):
         for record in reversed(_INJECTED):
             container = record['container']
             try:
-                if len(container) > record['before_len']:
+                obj = record.get('object')
+                if obj is not None:
+                    removed = False
+                    for idx in range(len(container) - 1, -1, -1):
+                        try:
+                            if container[idx] is obj:
+                                del container[idx]
+                                removed = True
+                        except Exception:
+                            pass
+                    if removed:
+                        trims += 1
+                elif len(container) > record['before_len']:
                     del container[record['before_len']:]
                     trims += 1
             except Exception as error:

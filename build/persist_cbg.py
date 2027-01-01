@@ -5908,18 +5908,27 @@ def _suit_uid_set():
 def _equip_state_save(herouid, equips):
     try:
         path = os.path.join(_SUPDIR or "", "equip_state.json")
-        d = {}
-        try:
-            with open(path, encoding="utf-8") as fh:
-                d = json.load(fh) or {}
-        except Exception:
+        d = None
+        if os.path.isfile(path):
+            try:
+                with open(path, encoding="utf-8") as fh:
+                    d = json.load(fh)
+                if not isinstance(d, dict):
+                    raise ValueError("equip_state not a dict")
+            except Exception as e:
+                # 存档损坏：不覆盖，保留现场，等下一次人工处理
+                _clog("EQUIPSAVE read fail %s: %s" % (type(e).__name__, str(e)[:100]))
+                return
+        if d is None:
             d = {}
         d[str(herouid)] = [str(x) if x else None for x in (list(equips or []) + [None] * 6)[:6]]
-        with open(path, "w", encoding="utf-8") as fh:
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
             json.dump(d, fh, ensure_ascii=False)
-    except Exception:
-        pass
-
+        os.replace(tmp, path)
+    except Exception as e:
+        try: _clog("EQUIPSAVE write fail %s: %s" % (type(e).__name__, str(e)[:100]))
+        except Exception: pass
 
 def _equip_state_restore():
     try:
@@ -5932,8 +5941,14 @@ def _equip_state_restore():
         path = os.path.join(_SUPDIR or "", "equip_state.json")
         if not os.path.isfile(path):
             return
-        with open(path, encoding="utf-8") as fh:
-            d = json.load(fh) or {}
+        try:
+            with open(path, encoding="utf-8") as fh:
+                d = json.load(fh)
+            if not isinstance(d, dict):
+                raise ValueError("equip_state not a dict")
+        except Exception as e:
+            _clog("EQUIPRESTORE read fail %s: %s" % (type(e).__name__, str(e)[:100]))
+            return
         inv = getattr(p, "inventory", None) or {}
         heroes = getattr(p, "heroes", None) or {}
         suit_uids = _suit_uid_set()
@@ -5946,16 +5961,28 @@ def _equip_state_restore():
             while len(eq) < 6:
                 eq.append(None)
             changed = False
-            for i, u in enumerate((arr or [])[:6]):
-                if not u:
-                    continue
-                us = str(u)
-                if us in suit_uids and us in inv and eq[i] != us:
-                    eq[i] = us
+            affected = set()
+            arr = list(arr or [])[:6]
+            for i in range(6):
+                u = arr[i] if i < len(arr) else None
+                us = str(u) if u else None
+                cur = eq[i]
+                curr = str(cur) if cur else None
+                if us is not None and us in suit_uids and us in inv:
+                    if cur != us:
+                        eq[i] = us
+                        changed = True
+                        if curr: affected.add(curr)
+                        affected.add(us)
+                elif us is None and curr is not None and curr in suit_uids:
+                    # 方案里为空槽：只清掉本地管理的御魂，非本地管理的装备保留
+                    eq[i] = None
                     changed = True
-                    try: inv[us]._inHero = True
-                    except Exception: pass
+                    affected.add(curr)
             if changed:
+                old = list(getattr(h, "_equips", []) or [])
+                for x in old:
+                    if x: affected.add(str(x))
                 if isinstance(getattr(h, "_equips", None), list):
                     eqq = getattr(h, "_equips")
                     eqq[:] = eq
@@ -5964,9 +5991,20 @@ def _equip_state_restore():
                 for at in ("_attrDict", "_awakeBattleAttr", "_attr_dict"):
                     try: setattr(h, at, None)
                     except Exception: pass
-    except Exception:
-        pass
-
+                used = set()
+                for hh in list(heroes.values()) + list((getattr(p, "allHeroes", None) or {}).values()):
+                    try:
+                        for x in (getattr(hh, "_equips", []) or []):
+                            if x: used.add(str(x))
+                    except Exception: pass
+                for uu in affected:
+                    o = inv.get(uu)
+                    if o is not None:
+                        try: o._inHero = uu in used
+                        except Exception: pass
+    except Exception as e:
+        try: _clog("EQUIPRESTORE fail %s: %s" % (type(e).__name__, str(e)[:100]))
+        except Exception: pass
 
 def _rpc_in_hook():
     try:
@@ -8240,19 +8278,23 @@ def _pvp_match_btn_look(report):
     report["pvpmatchbtn"] = out
 
 
+def _flag_enabled(path):
+    try:
+        with open(path, encoding="utf-8") as fh:
+            c = fh.read().strip().lower()
+        return c in ("on", "1", "true", "yes", "enabled")
+    except Exception:
+        return False
+
+
 def _pvp_auto_tick():
     try:
         g = _g()
         if g is None:
             return
         _ap = os.path.join(_SUPDIR or "", "pvp_auto.flag")
-        if not os.path.isfile(_ap):
+        if not _flag_enabled(_ap):
             return
-        try:
-            if open(_ap, encoding="utf-8").read().strip().lower() == "off":
-                return
-        except Exception:
-            pass
         p = getattr(g, "player1", None)
         if p is None:
             return
@@ -8275,6 +8317,7 @@ def _pvp_auto_tick():
                 setattr(g, "_PVPA_T", now)
                 _clog("PVPAUTO clicked match")
             except Exception as e:
+                setattr(g, "_PVPA_T", now)
                 _clog("PVPAUTO click err %s" % type(e).__name__)
     except Exception:
         pass
@@ -8402,11 +8445,7 @@ def _pvp_auto2_tick():
         g = _g()
         if g is None: return
         ap = os.path.join(_SUPDIR or "", "pvp_auto2.flag")
-        if not os.path.isfile(ap): return
-        try:
-            if open(ap, encoding="utf-8").read().strip().lower() == "off": return
-        except Exception:
-            pass
+        if not _flag_enabled(ap): return
         p = getattr(g, "player1", None)
         if p is None: return
         sc = getattr(g, "currGameScene", None)
