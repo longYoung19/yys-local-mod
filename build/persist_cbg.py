@@ -8475,7 +8475,8 @@ def _pvp_auto2_tick():
             setattr(g, "_PVPA2_S", "idle"); setattr(g, "_PVPA2_T", now)
             _clog("PVPAUTO2 cycle done")
     except Exception:
-        pass
+        try: setattr(_g(), "_PVPA2_T", time.time())
+        except Exception: pass
 
 
 def _pvp_auto2_rpc_hook():
