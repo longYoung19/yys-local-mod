@@ -10670,6 +10670,10 @@ def _apis_look(report):
 
 def _auto_hero_tick():
     try:
+        _nz_splash_100_tick()
+    except Exception:
+        pass
+    try:
         _ensure_nz_diag2()
     except Exception:
         pass
@@ -17621,3 +17625,28 @@ def _heroskills_sig(report):
         report["heroskillsig"] = out
     except Exception as e:
         report["heroskillsig"] = type(e).__name__ + ":" + str(e)[:80]
+
+
+def _nz_splash_100_tick():
+    try:
+        d = sys.modules.get("com.data.cdata.skill").data
+        n = 0
+        for k in list(d.keys()):
+            try:
+                if int(k[0]) == 127172:
+                    row = d.get(k)
+                    if row is not None and "param2" in row:
+                        try:
+                            row["param2"] = 1.0
+                            n += 1
+                        except Exception:
+                            pass
+            except Exception:
+                pass
+        g = _g()
+        if n and not getattr(g, "_NZ_SPLASH100", False):
+            setattr(g, "_NZ_SPLASH100", True)
+            try: _clog("NZ splash param2 -> 1.0 rows=%d" % n)
+            except Exception: pass
+    except Exception:
+        pass
